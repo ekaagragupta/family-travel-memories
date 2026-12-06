@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --font-hand: var(--font-hand);
+}
+
+:root {
+  --bg-cream: #fdfbf7;
+  --bg-linen: #faf5ee;
+  --ink-espresso: #2d2420;
+  --ink-cocoa: #5c4d45;
+  --ink-taupe: #8c7b72;
+}
+
+body {
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  background-color: var(--bg-cream);
+  color: var(--ink-espresso);
+  background-image: radial-gradient(rgba(180, 155, 140, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.font-display {
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+.font-hand {
+  font-family: var(--font-hand), cursive;
+}
+
+/* Soft scrapbook paper card shadow */
+.scrapbook-shadow {
+  box-shadow:
+    0 10px 30px -12px rgba(74, 52, 42, 0.1),
+    0 2px 8px -2px rgba(74, 52, 42, 0.05);
+}
+
+.polaroid-shadow {
+  box-shadow:
+    0 14px 28px -12px rgba(68, 48, 38, 0.14),
+    0 4px 10px -4px rgba(68, 48, 38, 0.08);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f6efe6;
+}
+::-webkit-scrollbar-thumb {
+  background: #d8c6b8;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c2ab9a;
+}
+
+/* Leaflet map pastel polish */
+.leaflet-container {
+  font-family: var(--font-sans), sans-serif;
+  background: #e9f2f8;
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 18px !important;
+  box-shadow: 0 14px 32px rgba(45, 36, 32, 0.15) !important;
+  padding: 4px !important;
+}
