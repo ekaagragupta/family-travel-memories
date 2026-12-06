@@ -1,5 +1,5 @@
 import { createSignedFileUrls } from "./auth";
-import { getDb } from "./db";
+import { getDb, toPlainRow, toPlainRows } from "./db";
 import type {
   DashboardStats,
   Family,
@@ -31,7 +31,7 @@ export function getFamilyById(familyId: string): Family | null {
   const row = db
     .prepare(`SELECT id, name, created_by, created_at FROM families WHERE id = ?`)
     .get(familyId) as Family | undefined;
-  return row ?? null;
+  return toPlainRow(row) ?? null;
 }
 
 export function listFamilyMembers(familyId: string): UserProfile[] {
@@ -46,12 +46,12 @@ export function listFamilyMembers(familyId: string): UserProfile[] {
        ORDER BY CASE WHEN u.role = 'admin' THEN 0 ELSE 1 END, u.created_at ASC`
     )
     .all(familyId) as unknown as UserProfile[];
-  return rows;
+  return toPlainRows(rows);
 }
 
 export function listInvitations(familyId: string): Invitation[] {
   const db = getDb();
-  return db
+  const rows = db
     .prepare(
       `SELECT i.*, u.display_name AS invited_by_name
        FROM invitations i
@@ -60,6 +60,7 @@ export function listInvitations(familyId: string): Invitation[] {
        ORDER BY i.created_at DESC`
     )
     .all(familyId) as unknown as Invitation[];
+  return toPlainRows(rows);
 }
 
 interface RawTripRow {
@@ -180,7 +181,7 @@ export function getTripById(tripId: string, familyId: string): Trip | null {
 
 export function listFoldersForTrip(tripId: string, familyId: string): Folder[] {
   const db = getDb();
-  return db
+  const rows = db
     .prepare(
       `SELECT f.*,
         (SELECT COUNT(*) FROM media m WHERE m.folder_id = f.id AND m.deleted_at IS NULL) AS media_count
@@ -189,6 +190,7 @@ export function listFoldersForTrip(tripId: string, familyId: string): Folder[] {
        ORDER BY f.sort_order ASC, f.created_at ASC`
     )
     .all(tripId, familyId) as unknown as Folder[];
+  return toPlainRows(rows);
 }
 
 interface RawMediaRow {
@@ -236,7 +238,7 @@ export function enrichMediaRows(
   const ids = rows.map((r) => r.id);
   const placeholders = ids.map(() => "?").join(",");
 
-  const reactionRows = db
+  const reactionRows = toPlainRows(db
     .prepare(
       `SELECT r.media_id, r.emoji, r.user_id, u.display_name
        FROM reactions r
@@ -248,9 +250,9 @@ export function enrichMediaRows(
     emoji: ReactionEmoji;
     user_id: string;
     display_name: string;
-  }>;
+  }>);
 
-  const commentRows = db
+  const commentRows = toPlainRows(db
     .prepare(
       `SELECT c.id, c.media_id, c.user_id, u.display_name AS user_name, u.avatar_url AS user_avatar, c.content, c.created_at
        FROM comments c
@@ -258,7 +260,7 @@ export function enrichMediaRows(
        WHERE c.media_id IN (${placeholders})
        ORDER BY c.created_at ASC`
     )
-    .all(...ids) as Array<MediaComment>;
+    .all(...ids) as Array<MediaComment>);
 
   const reactionsByMedia = new Map<string, typeof reactionRows>();
   for (const rr of reactionRows) {

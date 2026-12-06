@@ -192,3 +192,11 @@ export function getDb(): DatabaseSync {
   }
   return globalThis.__lwDbInstance;
 }
+
+export function toPlainRow<T extends object>(row: T | undefined): T | undefined {
+  return row ? ({ ...row } as T) : undefined;
+}
+
+export function toPlainRows<T extends object>(rows: T[]): T[] {
+  return rows.map((row) => ({ ...row } as T));
+}

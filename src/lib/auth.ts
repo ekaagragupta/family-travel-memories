@@ -6,7 +6,7 @@ import {
   SESSION_TTL_SECONDS,
   SIGNED_URL_TTL_SECONDS,
 } from "./config";
-import { getDb } from "./db";
+import { getDb, toPlainRow } from "./db";
 import type { UserProfile, UserRole } from "./types";
 
 interface SessionPayload {
@@ -138,8 +138,9 @@ export async function getSessionUser(): Promise<UserProfile | null> {
         }
       | undefined;
 
-    if (!row) return null;
-    return row;
+    const plainRow = toPlainRow(row);
+    if (!plainRow) return null;
+    return plainRow;
   } catch {
     return null;
   }
