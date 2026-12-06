@@ -58,3 +58,4 @@ To deploy with Supabase cloud database and private buckets:
    SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
    ```
 4. Restart the Next.js server.
+# family-travel-memories
