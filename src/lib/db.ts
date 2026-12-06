@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { DatabaseSync } from "node:sqlite";
+import postgres from "postgres";
 import {
   AVATARS_DIR,
   CHUNKS_DIR,
@@ -10,8 +11,25 @@ import {
   PREVIEWS_DIR,
 } from "./config";
 
+type DbParameter = string | number | bigint | boolean | null | Date | Uint8Array;
+
+interface DbRunResult {
+  changes: number;
+}
+
+interface DbStatement {
+  get(...params: DbParameter[]): Promise<Record<string, unknown> | undefined>;
+  all(...params: DbParameter[]): Promise<Record<string, unknown>[]>;
+  run(...params: DbParameter[]): Promise<DbRunResult>;
+}
+
+interface AppDatabase {
+  prepare(query: string): DbStatement;
+}
+
 declare global {
-  var __lwDbInstance: DatabaseSync | undefined;
+  var __lwDbInstance: AppDatabase | undefined;
+  var __lwPostgresClient: ReturnType<typeof postgres> | undefined;
 }
 
 function ensureStorageDirectories() {
@@ -179,16 +197,84 @@ function initSchema(db: DatabaseSync) {
   `);
 }
 
-export function getDb(): DatabaseSync {
+function getLocalDatabase(): AppDatabase {
   ensureStorageDirectories();
+  const dbDir = path.dirname(DB_PATH);
+  if (!fs.existsSync(dbDir)) {
+    fs.mkdirSync(dbDir, { recursive: true });
+  }
+  const db = new DatabaseSync(DB_PATH);
+  initSchema(db);
+  return {
+    prepare(query) {
+      const statement = db.prepare(query);
+      return {
+        async get(...params) {
+          return toPlainRow(
+            statement.get(...params) as Record<string, unknown> | undefined
+          );
+        },
+        async all(...params) {
+          return toPlainRows(
+            statement.all(...params) as Record<string, unknown>[]
+          );
+        },
+        async run(...params) {
+          const result = statement.run(...params);
+          return { changes: Number(result.changes) };
+        },
+      };
+    },
+  };
+}
+
+function getPostgresDatabase(): AppDatabase {
+  const connectionString = process.env.SUPABASE_DB_URL;
+  if (!connectionString) {
+    throw new Error(
+      "SUPABASE_DB_URL must be configured for Vercel deployments. Use the Supabase transaction-pooler connection string."
+    );
+  }
+
+  if (!globalThis.__lwPostgresClient) {
+    globalThis.__lwPostgresClient = postgres(connectionString, {
+      max: 1,
+      idle_timeout: 20,
+      connect_timeout: 10,
+      prepare: false,
+      ssl: "require",
+    });
+  }
+  const sql = globalThis.__lwPostgresClient;
+
+  return {
+    prepare(query) {
+      let index = 0;
+      const postgresQuery = query.replace(/\?/g, () => `$${++index}`);
+      return {
+        async get(...params) {
+          const rows = await sql.unsafe(postgresQuery, params);
+          return toPlainRow(rows[0] as Record<string, unknown> | undefined);
+        },
+        async all(...params) {
+          const rows = await sql.unsafe(postgresQuery, params);
+          return toPlainRows(rows as Record<string, unknown>[]);
+        },
+        async run(...params) {
+          const result = await sql.unsafe(postgresQuery, params);
+          return { changes: result.count };
+        },
+      };
+    },
+  };
+}
+
+export function getDb(): AppDatabase {
   if (!globalThis.__lwDbInstance) {
-    const dbDir = path.dirname(DB_PATH);
-    if (!fs.existsSync(dbDir)) {
-      fs.mkdirSync(dbDir, { recursive: true });
-    }
-    const db = new DatabaseSync(DB_PATH);
-    initSchema(db);
-    globalThis.__lwDbInstance = db;
+    globalThis.__lwDbInstance =
+      process.env.VERCEL || process.env.SUPABASE_DB_URL
+        ? getPostgresDatabase()
+        : getLocalDatabase();
   }
   return globalThis.__lwDbInstance;
 }

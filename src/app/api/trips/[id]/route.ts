@@ -14,12 +14,14 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await context.params;
-  const trip = getTripById(id, user.family_id);
+  const trip = await getTripById(id, user.family_id);
   if (!trip) {
     return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   }
-  const folders = listFoldersForTrip(id, user.family_id);
-  const media = listMedia(user.family_id, user.id, { tripId: id, limit: 1000 });
+  const [folders, media] = await Promise.all([
+    listFoldersForTrip(id, user.family_id),
+    listMedia(user.family_id, user.id, { tripId: id, limit: 1000 }),
+  ]);
   return NextResponse.json({ trip, folders, media });
 }
 
@@ -32,7 +34,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await context.params;
-  const trip = getTripById(id, user.family_id);
+  const trip = await getTripById(id, user.family_id);
   if (!trip) {
     return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   }
@@ -67,10 +69,10 @@ export async function PATCH(
         { status: 403 }
       );
     }
-    db.prepare(
+    await db.prepare(
       `UPDATE trips SET deleted_at = NULL, deleted_by = NULL, updated_at = ? WHERE id = ? AND family_id = ?`
     ).run(now, id, user.family_id);
-    return NextResponse.json({ trip: getTripById(id, user.family_id) });
+    return NextResponse.json({ trip: await getTripById(id, user.family_id) });
   }
 
   const themeColor: TripThemeColor =
@@ -79,7 +81,7 @@ export async function PATCH(
       ? body.theme_color
       : trip.theme_color;
 
-  db.prepare(
+  await db.prepare(
     `UPDATE trips SET
       title = ?,
       destination = ?,
@@ -131,7 +133,7 @@ export async function PATCH(
     user.family_id
   );
 
-  return NextResponse.json({ trip: getTripById(id, user.family_id) });
+  return NextResponse.json({ trip: await getTripById(id, user.family_id) });
 }
 
 export async function DELETE(
@@ -149,7 +151,7 @@ export async function DELETE(
     );
   }
   const { id } = await context.params;
-  const trip = getTripById(id, user.family_id);
+  const trip = await getTripById(id, user.family_id);
   if (!trip) {
     return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   }
@@ -160,18 +162,18 @@ export async function DELETE(
 
   if (!permanent) {
     const now = new Date().toISOString();
-    db.prepare(
+    await db.prepare(
       `UPDATE trips SET deleted_at = ?, deleted_by = ?, updated_at = ? WHERE id = ? AND family_id = ?`
     ).run(now, user.id, now, id, user.family_id);
     return NextResponse.json({ ok: true, softDeleted: true });
   }
 
   // Permanent delete: remove all original and preview files from object storage first
-  const mediaRows = db
+  const mediaRows = (await db
     .prepare(
       `SELECT original_storage_path, preview_storage_path FROM media WHERE trip_id = ? AND family_id = ?`
     )
-    .all(id, user.family_id) as Array<{
+    .all(id, user.family_id)) as unknown as Array<{
     original_storage_path: string;
     preview_storage_path: string | null;
   }>;
@@ -180,7 +182,7 @@ export async function DELETE(
     await removeStoredMediaFiles(m.original_storage_path, m.preview_storage_path);
   }
 
-  db.prepare(`DELETE FROM trips WHERE id = ? AND family_id = ?`).run(
+  await db.prepare(`DELETE FROM trips WHERE id = ? AND family_id = ?`).run(
     id,
     user.family_id
   );

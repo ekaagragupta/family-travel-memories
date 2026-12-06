@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   }
 
   const db = getDb();
-  const existingUser = db
+  const existingUser = await db
     .prepare(`SELECT id FROM users WHERE email = ? AND family_id = ?`)
     .get(email, user.family_id);
   if (existingUser) {
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   const now = new Date();
   const expires = new Date(now.getTime() + 1000 * 60 * 60 * 24 * 14); // 14 days
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO invitations (id, family_id, email, role, token, invited_by, expires_at, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(

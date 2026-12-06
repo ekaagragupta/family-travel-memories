@@ -21,25 +21,25 @@ export async function POST(
   }
 
   const db = getDb();
-  const media = db
+  const media = await db
     .prepare(`SELECT id FROM media WHERE id = ? AND family_id = ?`)
     .get(mediaId, user.family_id);
   if (!media) {
     return NextResponse.json({ error: "Memory not found." }, { status: 404 });
   }
 
-  const existing = db
+  const existing = (await db
     .prepare(
       `SELECT id FROM reactions WHERE media_id = ? AND user_id = ? AND emoji = ?`
     )
-    .get(mediaId, user.id, body.emoji) as { id: string } | undefined;
+    .get(mediaId, user.id, body.emoji)) as { id: string } | undefined;
 
   if (existing) {
-    db.prepare(`DELETE FROM reactions WHERE id = ?`).run(existing.id);
+    await db.prepare(`DELETE FROM reactions WHERE id = ?`).run(existing.id);
     return NextResponse.json({ toggled: false });
   }
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO reactions (id, media_id, family_id, user_id, emoji, created_at)
      VALUES (?, ?, ?, ?, ?, ?)`
   ).run(

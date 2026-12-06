@@ -111,39 +111,35 @@ export async function clearSessionCookie() {
 }
 
 export async function getSessionUser(): Promise<UserProfile | null> {
-  try {
-    const store = await cookies();
-    const token = store.get(SESSION_COOKIE_NAME)?.value;
-    if (!token) return null;
-    const verified = verifySessionToken(token);
-    if (!verified) return null;
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE_NAME)?.value;
+  if (!token) return null;
+  const verified = verifySessionToken(token);
+  if (!verified) return null;
 
-    const db = getDb();
-    const row = db
-      .prepare(
-        `SELECT id, family_id, email, display_name, avatar_url, role, bio, favorite_destination, created_at
-         FROM users WHERE id = ? AND family_id = ?`
-      )
-      .get(verified.uid, verified.fid) as
-      | {
-          id: string;
-          family_id: string;
-          email: string;
-          display_name: string;
-          avatar_url: string | null;
-          role: UserRole;
-          bio: string;
-          favorite_destination: string;
-          created_at: string;
-        }
-      | undefined;
+  const db = getDb();
+  const row = (await db
+    .prepare(
+      `SELECT id, family_id, email, display_name, avatar_url, role, bio, favorite_destination, created_at
+       FROM users WHERE id = ? AND family_id = ?`
+    )
+    .get(verified.uid, verified.fid)) as
+    | {
+        id: string;
+        family_id: string;
+        email: string;
+        display_name: string;
+        avatar_url: string | null;
+        role: UserRole;
+        bio: string;
+        favorite_destination: string;
+        created_at: string;
+      }
+    | undefined;
 
-    const plainRow = toPlainRow(row);
-    if (!plainRow) return null;
-    return plainRow;
-  } catch {
-    return null;
-  }
+  const plainRow = toPlainRow(row);
+  if (!plainRow) return null;
+  return plainRow;
 }
 
 export function createSignedFileUrls(mediaId: string, familyId: string) {

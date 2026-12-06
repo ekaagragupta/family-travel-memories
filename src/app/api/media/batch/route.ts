@@ -23,12 +23,12 @@ export async function POST(request: Request) {
 
   const db = getDb();
   const placeholders = mediaIds.map(() => "?").join(",");
-  const rows = db
+  const rows = (await db
     .prepare(
       `SELECT id, uploaded_by, original_storage_path, preview_storage_path
        FROM media WHERE family_id = ? AND id IN (${placeholders})`
     )
-    .all(user.family_id, ...mediaIds) as Array<{
+    .all(user.family_id, ...mediaIds)) as unknown as Array<{
     id: string;
     uploaded_by: string;
     original_storage_path: string;
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
       `UPDATE media SET folder_id = ? WHERE id = ? AND family_id = ?`
     );
     for (const r of rows) {
-      stmt.run(body.folderId || null, r.id, user.family_id);
+      await stmt.run(body.folderId || null, r.id, user.family_id);
     }
     return NextResponse.json({ ok: true, updated: rows.length });
   }
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       `UPDATE media SET is_favourite = ? WHERE id = ? AND family_id = ?`
     );
     for (const r of rows) {
-      stmt.run(val, r.id, user.family_id);
+      await stmt.run(val, r.id, user.family_id);
     }
     return NextResponse.json({ ok: true, updated: rows.length });
   }
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
         `UPDATE media SET deleted_at = ?, deleted_by = ? WHERE id = ? AND family_id = ?`
       );
       for (const r of allowed) {
-        stmt.run(now, user.id, r.id, user.family_id);
+        await stmt.run(now, user.id, r.id, user.family_id);
       }
       return NextResponse.json({
         ok: true,
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
 
     for (const r of allowed) {
       await removeStoredMediaFiles(r.original_storage_path, r.preview_storage_path);
-      db.prepare(`DELETE FROM media WHERE id = ? AND family_id = ?`).run(
+      await db.prepare(`DELETE FROM media WHERE id = ? AND family_id = ?`).run(
         r.id,
         user.family_id
       );
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
     );
     for (const r of rows) {
       if (user.role === "admin" || r.uploaded_by === user.id) {
-        stmt.run(r.id, user.family_id);
+        await stmt.run(r.id, user.family_id);
       }
     }
     return NextResponse.json({ ok: true });

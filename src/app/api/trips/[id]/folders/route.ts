@@ -13,7 +13,7 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id: tripId } = await context.params;
-  const trip = getTripById(tripId, user.family_id);
+  const trip = await getTripById(tripId, user.family_id);
   if (!trip) {
     return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   }
@@ -31,17 +31,17 @@ export async function POST(
   }
 
   const db = getDb();
-  const maxOrderRow = db
+  const maxOrderRow = (await db
     .prepare(
       `SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM folders WHERE trip_id = ?`
     )
-    .get(tripId) as { max_order: number };
+    .get(tripId)) as { max_order: number };
 
   const folderId = crypto.randomUUID();
   const now = new Date().toISOString();
   const sortOrder = (maxOrderRow?.max_order ?? -1) + 1;
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO folders (id, trip_id, family_id, created_by, name, description, sort_order, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
@@ -55,7 +55,7 @@ export async function POST(
     now
   );
 
-  const folder = db
+  const folder = await db
     .prepare(`SELECT *, 0 AS media_count FROM folders WHERE id = ?`)
     .get(folderId);
 

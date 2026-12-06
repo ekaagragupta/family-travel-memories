@@ -10,8 +10,10 @@ export default async function SettingsPage() {
   const user = await getSessionUser();
   if (!user) return <AuthGate />;
 
-  const family = getFamilyById(user.family_id);
-  const stats = getDashboardStats(user.family_id);
+  const [family, stats] = await Promise.all([
+    getFamilyById(user.family_id),
+    getDashboardStats(user.family_id),
+  ]);
 
   return (
     <SettingsClient

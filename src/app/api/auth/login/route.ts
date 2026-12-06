@@ -19,23 +19,23 @@ export async function POST(request: Request) {
     }
 
     const db = getDb();
-    const user = db
+    const user = (await db
       .prepare(
         `SELECT id, family_id, email, password_hash, display_name, role
          FROM users WHERE email = ?`
       )
-      .get(email) as
+      .get(email)) as
       | {
           id: string;
           family_id: string;
           email: string;
-          password_hash: string;
+          password_hash: string | null;
           display_name: string;
           role: string;
         }
       | undefined;
 
-    if (!user || !verifyPassword(password, user.password_hash)) {
+    if (!user?.password_hash || !verifyPassword(password, user.password_hash)) {
       return NextResponse.json(
         { error: "Incorrect email or password." },
         { status: 401 }

@@ -13,10 +13,12 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const stats = getDashboardStats(user.family_id);
-  const trips = listTrips(user.family_id);
-  const recentMedia = listMedia(user.family_id, user.id, { limit: 12 });
-  const memoryOfTheDay = getMemoryOfTheDay(user.family_id, user.id);
+  const [stats, trips, recentMedia, memoryOfTheDay] = await Promise.all([
+    getDashboardStats(user.family_id),
+    listTrips(user.family_id),
+    listMedia(user.family_id, user.id, { limit: 12 }),
+    getMemoryOfTheDay(user.family_id, user.id),
+  ]);
 
   // Compute upcoming/recent trip anniversaries & milestones
   const today = new Date();

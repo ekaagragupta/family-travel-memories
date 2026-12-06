@@ -17,11 +17,11 @@ export async function PUT(request: Request) {
   const chunkIndex = Number(searchParams.get("chunkIndex") ?? -1);
 
   const db = getDb();
-  const session = db
+  const session = (await db
     .prepare(
       `SELECT * FROM upload_sessions WHERE id = ? AND family_id = ? AND user_id = ? AND status = 'active'`
     )
-    .get(uploadId, user.family_id, user.id) as
+    .get(uploadId, user.family_id, user.id)) as
     | {
         id: string;
         total_chunks: number;
@@ -53,7 +53,7 @@ export async function PUT(request: Request) {
   );
   received.add(chunkIndex);
 
-  db.prepare(
+  await db.prepare(
     `UPDATE upload_sessions SET received_chunks_json = ? WHERE id = ?`
   ).run(JSON.stringify(Array.from(received).sort((a, b) => a - b)), uploadId);
 

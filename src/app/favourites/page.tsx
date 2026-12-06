@@ -9,12 +9,15 @@ export default async function FavouritesPage() {
   const user = await getSessionUser();
   if (!user) return <AuthGate />;
 
-  const family = getFamilyById(user.family_id);
-  const favTrips = listTrips(user.family_id).filter((t) => t.is_favourite);
-  const favMedia = listMedia(user.family_id, user.id, {
-    onlyFavourites: true,
-    limit: 500,
-  });
+  const [family, trips, favMedia] = await Promise.all([
+    getFamilyById(user.family_id),
+    listTrips(user.family_id),
+    listMedia(user.family_id, user.id, {
+      onlyFavourites: true,
+      limit: 500,
+    }),
+  ]);
+  const favTrips = trips.filter((t) => t.is_favourite);
 
   return (
     <FavouritesClient

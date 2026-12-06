@@ -41,7 +41,7 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id: tripId } = await context.params;
-  const trip = getTripById(tripId, user.family_id);
+  const trip = await getTripById(tripId, user.family_id);
   if (!trip || trip.deleted_at) {
     return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   }
@@ -63,7 +63,7 @@ export async function GET(
   }
   query += ` ORDER BY COALESCE(f.sort_order, 9999) ASC, COALESCE(m.taken_at, m.created_at) ASC`;
 
-  const rows = db.prepare(query).all(...params) as Array<{
+  const rows = (await db.prepare(query).all(...params)) as unknown as Array<{
     id: string;
     original_filename: string;
     original_storage_path: string;

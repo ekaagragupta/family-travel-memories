@@ -17,11 +17,13 @@ export default async function HomePage() {
     return <AuthGate />;
   }
 
-  const family = getFamilyById(user.family_id);
-  const stats = getDashboardStats(user.family_id);
-  const trips = listTrips(user.family_id);
-  const recentMedia = listMedia(user.family_id, user.id, { limit: 12 });
-  const memoryOfTheDay = getMemoryOfTheDay(user.family_id, user.id);
+  const [family, stats, trips, recentMedia, memoryOfTheDay] = await Promise.all([
+    getFamilyById(user.family_id),
+    getDashboardStats(user.family_id),
+    listTrips(user.family_id),
+    listMedia(user.family_id, user.id, { limit: 12 }),
+    getMemoryOfTheDay(user.family_id, user.id),
+  ]);
 
   const today = new Date();
   const milestones = trips

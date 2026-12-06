@@ -31,14 +31,14 @@ export async function PATCH(
   }
 
   const db = getDb();
-  const target = db
+  const target = (await db
     .prepare(`SELECT id, family_id FROM users WHERE id = ?`)
-    .get(id) as { id: string; family_id: string } | undefined;
+    .get(id)) as { id: string; family_id: string } | undefined;
   if (!target || target.family_id !== user.family_id) {
     return NextResponse.json({ error: "Member not found." }, { status: 404 });
   }
 
-  db.prepare(`UPDATE users SET role = ? WHERE id = ?`).run(body.role, id);
+  await db.prepare(`UPDATE users SET role = ? WHERE id = ?`).run(body.role, id);
   return NextResponse.json({ ok: true });
 }
 
@@ -65,13 +65,13 @@ export async function DELETE(
   }
 
   const db = getDb();
-  const target = db
+  const target = (await db
     .prepare(`SELECT id, family_id FROM users WHERE id = ?`)
-    .get(id) as { id: string; family_id: string } | undefined;
+    .get(id)) as { id: string; family_id: string } | undefined;
   if (!target || target.family_id !== user.family_id) {
     return NextResponse.json({ error: "Member not found." }, { status: 404 });
   }
 
-  db.prepare(`DELETE FROM users WHERE id = ?`).run(id);
+  await db.prepare(`DELETE FROM users WHERE id = ?`).run(id);
   return NextResponse.json({ ok: true });
 }

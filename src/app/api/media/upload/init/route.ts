@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const totalSize = Number(body.totalSize || 0);
   const totalChunks = Number(body.totalChunks || 0);
 
-  const trip = getTripById(tripId, user.family_id);
+  const trip = await getTripById(tripId, user.family_id);
   if (!trip || trip.deleted_at) {
     return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   }
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   fs.mkdirSync(tempDir, { recursive: true });
 
   const db = getDb();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO upload_sessions (
       id, family_id, trip_id, folder_id, user_id,
       original_filename, mime_type, total_size, total_chunks,

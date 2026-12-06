@@ -24,14 +24,14 @@ export async function POST(request: Request) {
     const description = String(form.get("description") || "");
     const locationName = String(form.get("locationName") || "");
 
-    const trip = getTripById(tripId, user.family_id);
+    const trip = await getTripById(tripId, user.family_id);
     if (!trip || trip.deleted_at) {
       return NextResponse.json({ error: "Trip not found." }, { status: 404 });
     }
 
     if (folderId) {
       const db = getDb();
-      const folder = db
+      const folder = await db
         .prepare(
           `SELECT id FROM folders WHERE id = ? AND trip_id = ? AND family_id = ?`
         )

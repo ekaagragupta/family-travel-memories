@@ -41,13 +41,13 @@ export async function POST(request: Request) {
 
   const db = getDb();
   const placeholders = mediaIds.map(() => "?").join(",");
-  const rows = db
+  const rows = (await db
     .prepare(
       `SELECT id, original_filename, original_storage_path
        FROM media
        WHERE family_id = ? AND deleted_at IS NULL AND id IN (${placeholders})`
     )
-    .all(user.family_id, ...mediaIds) as Array<{
+    .all(user.family_id, ...mediaIds)) as unknown as Array<{
     id: string;
     original_filename: string;
     original_storage_path: string;

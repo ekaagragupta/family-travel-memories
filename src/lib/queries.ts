@@ -26,17 +26,19 @@ function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
   }
 }
 
-export function getFamilyById(familyId: string): Family | null {
+export async function getFamilyById(familyId: string): Promise<Family | null> {
   const db = getDb();
-  const row = db
+  const row = (await db
     .prepare(`SELECT id, name, created_by, created_at FROM families WHERE id = ?`)
-    .get(familyId) as Family | undefined;
+    .get(familyId)) as Family | undefined;
   return toPlainRow(row) ?? null;
 }
 
-export function listFamilyMembers(familyId: string): UserProfile[] {
+export async function listFamilyMembers(
+  familyId: string
+): Promise<UserProfile[]> {
   const db = getDb();
-  const rows = db
+  const rows = (await db
     .prepare(
       `SELECT u.id, u.family_id, u.email, u.display_name, u.avatar_url, u.role, u.bio, u.favorite_destination, u.created_at,
         (SELECT COUNT(*) FROM media m WHERE m.uploaded_by = u.id AND m.deleted_at IS NULL) AS upload_count,
@@ -45,13 +47,15 @@ export function listFamilyMembers(familyId: string): UserProfile[] {
        WHERE u.family_id = ?
        ORDER BY CASE WHEN u.role = 'admin' THEN 0 ELSE 1 END, u.created_at ASC`
     )
-    .all(familyId) as unknown as UserProfile[];
+    .all(familyId)) as unknown as UserProfile[];
   return toPlainRows(rows);
 }
 
-export function listInvitations(familyId: string): Invitation[] {
+export async function listInvitations(
+  familyId: string
+): Promise<Invitation[]> {
   const db = getDb();
-  const rows = db
+  const rows = (await db
     .prepare(
       `SELECT i.*, u.display_name AS invited_by_name
        FROM invitations i
@@ -59,7 +63,7 @@ export function listInvitations(familyId: string): Invitation[] {
        WHERE i.family_id = ?
        ORDER BY i.created_at DESC`
     )
-    .all(familyId) as unknown as Invitation[];
+    .all(familyId)) as unknown as Invitation[];
   return toPlainRows(rows);
 }
 
@@ -132,10 +136,10 @@ function mapTripRow(row: RawTripRow): Trip {
   };
 }
 
-export function listTrips(
+export async function listTrips(
   familyId: string,
   options?: { includeDeleted?: boolean; onlyDeleted?: boolean }
-): Trip[] {
+): Promise<Trip[]> {
   const db = getDb();
   let whereClause = "t.family_id = ?";
   if (options?.onlyDeleted) {
@@ -144,7 +148,7 @@ export function listTrips(
     whereClause += " AND t.deleted_at IS NULL";
   }
 
-  const rows = db
+  const rows = (await db
     .prepare(
       `SELECT t.*,
         (SELECT COUNT(*) FROM media m WHERE m.trip_id = t.id AND m.deleted_at IS NULL AND m.media_type = 'image') AS photo_count,
@@ -156,14 +160,17 @@ export function listTrips(
        WHERE ${whereClause}
        ORDER BY t.start_date DESC, t.created_at DESC`
     )
-    .all(familyId) as unknown as RawTripRow[];
+    .all(familyId)) as unknown as RawTripRow[];
 
   return rows.map(mapTripRow);
 }
 
-export function getTripById(tripId: string, familyId: string): Trip | null {
+export async function getTripById(
+  tripId: string,
+  familyId: string
+): Promise<Trip | null> {
   const db = getDb();
-  const row = db
+  const row = (await db
     .prepare(
       `SELECT t.*,
         (SELECT COUNT(*) FROM media m WHERE m.trip_id = t.id AND m.deleted_at IS NULL AND m.media_type = 'image') AS photo_count,
@@ -174,14 +181,17 @@ export function getTripById(tripId: string, familyId: string): Trip | null {
        FROM trips t
        WHERE t.id = ? AND t.family_id = ?`
     )
-    .get(tripId, familyId) as unknown as RawTripRow | undefined;
+    .get(tripId, familyId)) as unknown as RawTripRow | undefined;
 
   return row ? mapTripRow(row) : null;
 }
 
-export function listFoldersForTrip(tripId: string, familyId: string): Folder[] {
+export async function listFoldersForTrip(
+  tripId: string,
+  familyId: string
+): Promise<Folder[]> {
   const db = getDb();
-  const rows = db
+  const rows = (await db
     .prepare(
       `SELECT f.*,
         (SELECT COUNT(*) FROM media m WHERE m.folder_id = f.id AND m.deleted_at IS NULL) AS media_count
@@ -189,7 +199,7 @@ export function listFoldersForTrip(tripId: string, familyId: string): Folder[] {
        WHERE f.trip_id = ? AND f.family_id = ?
        ORDER BY f.sort_order ASC, f.created_at ASC`
     )
-    .all(tripId, familyId) as unknown as Folder[];
+    .all(tripId, familyId)) as unknown as Folder[];
   return toPlainRows(rows);
 }
 
@@ -229,38 +239,42 @@ interface RawMediaRow {
   created_at: string;
 }
 
-export function enrichMediaRows(
+export async function enrichMediaRows(
   rows: RawMediaRow[],
   currentUserId: string
-): MediaItem[] {
+): Promise<MediaItem[]> {
   if (rows.length === 0) return [];
   const db = getDb();
   const ids = rows.map((r) => r.id);
   const placeholders = ids.map(() => "?").join(",");
 
-  const reactionRows = toPlainRows(db
-    .prepare(
-      `SELECT r.media_id, r.emoji, r.user_id, u.display_name
-       FROM reactions r
-       JOIN users u ON u.id = r.user_id
-       WHERE r.media_id IN (${placeholders})`
-    )
-    .all(...ids) as Array<{
-    media_id: string;
-    emoji: ReactionEmoji;
-    user_id: string;
-    display_name: string;
-  }>);
+  const reactionRows = toPlainRows(
+    (await db
+      .prepare(
+        `SELECT r.media_id, r.emoji, r.user_id, u.display_name
+         FROM reactions r
+         JOIN users u ON u.id = r.user_id
+         WHERE r.media_id IN (${placeholders})`
+      )
+      .all(...ids)) as unknown as Array<{
+      media_id: string;
+      emoji: ReactionEmoji;
+      user_id: string;
+      display_name: string;
+    }>
+  );
 
-  const commentRows = toPlainRows(db
-    .prepare(
-      `SELECT c.id, c.media_id, c.user_id, u.display_name AS user_name, u.avatar_url AS user_avatar, c.content, c.created_at
-       FROM comments c
-       JOIN users u ON u.id = c.user_id
-       WHERE c.media_id IN (${placeholders})
-       ORDER BY c.created_at ASC`
-    )
-    .all(...ids) as Array<MediaComment>);
+  const commentRows = toPlainRows(
+    (await db
+      .prepare(
+        `SELECT c.id, c.media_id, c.user_id, u.display_name AS user_name, u.avatar_url AS user_avatar, c.content, c.created_at
+         FROM comments c
+         JOIN users u ON u.id = c.user_id
+         WHERE c.media_id IN (${placeholders})
+         ORDER BY c.created_at ASC`
+      )
+      .all(...ids)) as unknown as MediaComment[]
+  );
 
   const reactionsByMedia = new Map<string, typeof reactionRows>();
   for (const rr of reactionRows) {
@@ -332,7 +346,7 @@ export function enrichMediaRows(
   });
 }
 
-export function listMedia(
+export async function listMedia(
   familyId: string,
   currentUserId: string,
   filters?: {
@@ -346,7 +360,7 @@ export function listMedia(
     limit?: number;
     offset?: number;
   }
-): MediaItem[] {
+): Promise<MediaItem[]> {
   const db = getDb();
   const conditions: string[] = ["m.family_id = ?"];
   const params: (string | number)[] = [familyId];
@@ -396,7 +410,7 @@ export function listMedia(
   const offset = filters?.offset ?? 0;
   params.push(limit, offset);
 
-  const rows = db
+  const rows = (await db
     .prepare(
       `SELECT m.*,
         t.title AS trip_title,
@@ -412,20 +426,22 @@ export function listMedia(
        ORDER BY COALESCE(m.taken_at, m.created_at) DESC, m.created_at DESC
        LIMIT ? OFFSET ?`
     )
-    .all(...params) as unknown as RawMediaRow[];
+    .all(...params)) as unknown as RawMediaRow[];
 
   return enrichMediaRows(rows, currentUserId);
 }
 
-export function getDashboardStats(familyId: string): DashboardStats {
+export async function getDashboardStats(
+  familyId: string
+): Promise<DashboardStats> {
   const db = getDb();
-  const tripCountRow = db
+  const tripCountRow = (await db
     .prepare(
       `SELECT COUNT(*) AS cnt FROM trips WHERE family_id = ? AND deleted_at IS NULL`
     )
-    .get(familyId) as { cnt: number };
+    .get(familyId)) as { cnt: number };
 
-  const mediaStats = db
+  const mediaStats = (await db
     .prepare(
       `SELECT
         COUNT(*) AS total_media,
@@ -436,20 +452,20 @@ export function getDashboardStats(familyId: string): DashboardStats {
        JOIN trips t ON t.id = m.trip_id
        WHERE m.family_id = ? AND m.deleted_at IS NULL AND t.deleted_at IS NULL`
     )
-    .get(familyId) as {
+    .get(familyId)) as {
     total_media: number;
     total_photos: number | null;
     total_videos: number | null;
     total_storage_bytes: number;
   };
 
-  const destRows = db
+  const destRows = (await db
     .prepare(
       `SELECT destination, country, city
        FROM trips
        WHERE family_id = ? AND deleted_at IS NULL`
     )
-    .all(familyId) as Array<{ destination: string; country: string; city: string }>;
+    .all(familyId)) as Array<{ destination: string; country: string; city: string }>;
 
   const destCounts = new Map<string, number>();
   const countries = new Set<string>();
@@ -484,11 +500,11 @@ export function getDashboardStats(familyId: string): DashboardStats {
   };
 }
 
-export function getMemoryOfTheDay(
+export async function getMemoryOfTheDay(
   familyId: string,
   currentUserId: string
-): MediaItem | null {
-  const all = listMedia(familyId, currentUserId, { limit: 200 });
+): Promise<MediaItem | null> {
+  const all = await listMedia(familyId, currentUserId, { limit: 200 });
   if (all.length === 0) return null;
 
   // Prefer older memories or favourite memories, seeded deterministically by today's date

@@ -12,9 +12,9 @@ export async function DELETE(
   }
   const { id } = await context.params;
   const db = getDb();
-  const inv = db
+  const inv = (await db
     .prepare(`SELECT id, invited_by, family_id FROM invitations WHERE id = ?`)
-    .get(id) as
+    .get(id)) as
     | { id: string; invited_by: string | null; family_id: string }
     | undefined;
 
@@ -25,6 +25,6 @@ export async function DELETE(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  db.prepare(`DELETE FROM invitations WHERE id = ?`).run(id);
+  await db.prepare(`DELETE FROM invitations WHERE id = ?`).run(id);
   return NextResponse.json({ ok: true });
 }

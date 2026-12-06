@@ -41,9 +41,9 @@ export async function POST(request: Request) {
     }
 
     const db = getDb();
-    const existing = db
+    const existing = (await db
       .prepare(`SELECT id FROM users WHERE email = ?`)
-      .get(email) as { id: string } | undefined;
+      .get(email)) as { id: string } | undefined;
     if (existing) {
       return NextResponse.json(
         { error: "An account with this email already exists." },
@@ -59,11 +59,11 @@ export async function POST(request: Request) {
     let role: UserRole = "member";
 
     if (inviteToken) {
-      const invite = db
+      const invite = (await db
         .prepare(
           `SELECT * FROM invitations WHERE token = ? AND accepted_at IS NULL`
         )
-        .get(inviteToken) as
+        .get(inviteToken)) as
         | {
             id: string;
             family_id: string;
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
       familyId = invite.family_id;
       role = invite.role;
 
-      db.prepare(
+      await db.prepare(
         `INSERT INTO users (id, family_id, email, password_hash, display_name, role, favorite_destination, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
         now
       );
 
-      db.prepare(
+      await db.prepare(
         `UPDATE invitations SET accepted_by = ?, accepted_at = ? WHERE id = ?`
       ).run(userId, now, invite.id);
     } else {
@@ -110,11 +110,11 @@ export async function POST(request: Request) {
       const resolvedFamilyName =
         familyName || `${displayName.split(" ")[0]}'s Family`;
 
-      db.prepare(
+      await db.prepare(
         `INSERT INTO families (id, name, created_by, created_at) VALUES (?, ?, ?, ?)`
       ).run(familyId, resolvedFamilyName, userId, now);
 
-      db.prepare(
+      await db.prepare(
         `INSERT INTO users (id, family_id, email, password_hash, display_name, role, favorite_destination, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(

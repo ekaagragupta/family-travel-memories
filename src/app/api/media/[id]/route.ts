@@ -15,9 +15,9 @@ export async function PATCH(
   const { id } = await context.params;
   const db = getDb();
 
-  const existing = db
+  const existing = (await db
     .prepare(`SELECT * FROM media WHERE id = ? AND family_id = ?`)
-    .get(id, user.family_id) as
+    .get(id, user.family_id)) as
     | {
         id: string;
         uploaded_by: string;
@@ -56,11 +56,11 @@ export async function PATCH(
         { status: 403 }
       );
     }
-    db.prepare(
+    await db.prepare(
       `UPDATE media SET deleted_at = NULL, deleted_by = NULL WHERE id = ? AND family_id = ?`
     ).run(id, user.family_id);
   } else {
-    db.prepare(
+    await db.prepare(
       `UPDATE media SET
         caption = ?,
         description = ?,
@@ -87,7 +87,7 @@ export async function PATCH(
     );
   }
 
-  const updated = db
+  const updated = await db
     .prepare(
       `SELECT m.*,
         t.title AS trip_title,
@@ -104,7 +104,7 @@ export async function PATCH(
     .get(id);
 
   return NextResponse.json({
-    item: enrichMediaRows([updated as never], user.id)[0],
+    item: (await enrichMediaRows([updated as never], user.id))[0],
   });
 }
 
@@ -119,9 +119,9 @@ export async function DELETE(
   const { id } = await context.params;
   const db = getDb();
 
-  const existing = db
+  const existing = (await db
     .prepare(`SELECT * FROM media WHERE id = ? AND family_id = ?`)
-    .get(id, user.family_id) as
+    .get(id, user.family_id)) as
     | {
         id: string;
         uploaded_by: string;
@@ -149,7 +149,7 @@ export async function DELETE(
   const permanent = searchParams.get("permanent") === "true";
 
   if (!permanent) {
-    db.prepare(
+    await db.prepare(
       `UPDATE media SET deleted_at = ?, deleted_by = ? WHERE id = ? AND family_id = ?`
     ).run(new Date().toISOString(), user.id, id, user.family_id);
     return NextResponse.json({ ok: true, softDeleted: true });
@@ -159,12 +159,12 @@ export async function DELETE(
     existing.original_storage_path,
     existing.preview_storage_path
   );
-  db.prepare(`DELETE FROM media WHERE id = ? AND family_id = ?`).run(
+  await db.prepare(`DELETE FROM media WHERE id = ? AND family_id = ?`).run(
     id,
     user.family_id
   );
   // Clear cover reference if it pointed to this deleted file
-  db.prepare(`UPDATE trips SET cover_media_id = NULL WHERE cover_media_id = ?`).run(
+  await db.prepare(`UPDATE trips SET cover_media_id = NULL WHERE cover_media_id = ?`).run(
     id
   );
   return NextResponse.json({ ok: true, permanent: true });

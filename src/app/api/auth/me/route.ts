@@ -13,7 +13,7 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ user: null }, { status: 401 });
   }
-  const family = getFamilyById(user.family_id);
+  const family = await getFamilyById(user.family_id);
   return NextResponse.json({
     user,
     family,
@@ -41,7 +41,7 @@ export async function PATCH(request: Request) {
       const buf = Buffer.from(await avatarFile.arrayBuffer());
       fs.writeFileSync(diskPath, buf);
       const avatarUrl = `/api/files/avatar/${safeName}`;
-      db.prepare(`UPDATE users SET avatar_url = ? WHERE id = ?`).run(
+      await db.prepare(`UPDATE users SET avatar_url = ? WHERE id = ?`).run(
         avatarUrl,
         user.id
       );
@@ -66,16 +66,16 @@ export async function PATCH(request: Request) {
         { status: 400 }
       );
     }
-    const row = db
+    const row = (await db
       .prepare(`SELECT password_hash FROM users WHERE id = ?`)
-      .get(user.id) as { password_hash: string } | undefined;
+      .get(user.id)) as { password_hash: string } | undefined;
     if (!row || !verifyPassword(body.current_password || "", row.password_hash)) {
       return NextResponse.json(
         { error: "Current password is incorrect." },
         { status: 400 }
       );
     }
-    db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(
+    await db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(
       hashPassword(body.new_password),
       user.id
     );
@@ -90,7 +90,7 @@ export async function PATCH(request: Request) {
     );
   }
 
-  db.prepare(
+  await db.prepare(
     `UPDATE users SET display_name = ?, bio = ?, favorite_destination = ?, avatar_url = ? WHERE id = ?`
   ).run(
     displayName,
@@ -102,7 +102,7 @@ export async function PATCH(request: Request) {
     user.id
   );
 
-  const updated = db
+  const updated = await db
     .prepare(
       `SELECT id, family_id, email, display_name, avatar_url, role, bio, favorite_destination, created_at FROM users WHERE id = ?`
     )

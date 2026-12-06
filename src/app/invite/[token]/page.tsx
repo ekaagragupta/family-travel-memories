@@ -5,16 +5,16 @@ import { EmptyStateIllustration } from "@/components/TravelDoodles";
 
 export const dynamic = "force-dynamic";
 
-function loadInvitation(token: string) {
+async function loadInvitation(token: string) {
   const db = getDb();
-  const inv = db
+  const inv = (await db
     .prepare(
       `SELECT i.email, i.accepted_at, i.expires_at, f.name AS family_name
        FROM invitations i
        JOIN families f ON f.id = i.family_id
        WHERE i.token = ?`
     )
-    .get(token) as
+    .get(token)) as
     | {
         email: string;
         accepted_at: string | null;
@@ -33,7 +33,7 @@ export default async function AcceptInvitePage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const inv = loadInvitation(token);
+  const inv = await loadInvitation(token);
 
   if (!inv || inv.accepted_at || inv.expired) {
     return (

@@ -7,7 +7,7 @@ export async function GET(
 ) {
   const { token } = await context.params;
   const db = getDb();
-  const row = db
+  const row = (await db
     .prepare(
       `SELECT i.id, i.email, i.role, i.accepted_at, i.expires_at, f.name AS family_name, u.display_name AS invited_by_name
        FROM invitations i
@@ -15,7 +15,7 @@ export async function GET(
        LEFT JOIN users u ON u.id = i.invited_by
        WHERE i.token = ?`
     )
-    .get(token) as
+    .get(token)) as
     | {
         id: string;
         email: string;

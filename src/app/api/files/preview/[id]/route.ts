@@ -28,12 +28,12 @@ export async function GET(
   }
 
   const db = getDb();
-  const row = db
+  const row = (await db
     .prepare(
       `SELECT media_type, mime_type, original_storage_path, preview_storage_path
        FROM media WHERE id = ? AND family_id = ?`
     )
-    .get(id, familyId) as
+    .get(id, familyId)) as
     | {
         media_type: "image" | "video";
         mime_type: string;

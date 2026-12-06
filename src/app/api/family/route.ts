@@ -12,9 +12,11 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const family = getFamilyById(user.family_id);
-  const members = listFamilyMembers(user.family_id);
-  const invitations = listInvitations(user.family_id);
+  const [family, members, invitations] = await Promise.all([
+    getFamilyById(user.family_id),
+    listFamilyMembers(user.family_id),
+    listInvitations(user.family_id),
+  ]);
   return NextResponse.json({ family, members, invitations });
 }
 
@@ -38,9 +40,9 @@ export async function PATCH(request: Request) {
     );
   }
   const db = getDb();
-  db.prepare(`UPDATE families SET name = ? WHERE id = ?`).run(
+  await db.prepare(`UPDATE families SET name = ? WHERE id = ?`).run(
     name,
     user.family_id
   );
-  return NextResponse.json({ family: getFamilyById(user.family_id) });
+  return NextResponse.json({ family: await getFamilyById(user.family_id) });
 }

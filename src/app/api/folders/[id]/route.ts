@@ -12,9 +12,9 @@ export async function PATCH(
   }
   const { id } = await context.params;
   const db = getDb();
-  const folder = db
+  const folder = (await db
     .prepare(`SELECT * FROM folders WHERE id = ? AND family_id = ?`)
-    .get(id, user.family_id) as
+    .get(id, user.family_id)) as
     | { id: string; name: string; description: string; sort_order: number }
     | undefined;
 
@@ -36,7 +36,7 @@ export async function PATCH(
     );
   }
 
-  db.prepare(
+  await db.prepare(
     `UPDATE folders SET name = ?, description = ?, sort_order = ? WHERE id = ? AND family_id = ?`
   ).run(
     name,
@@ -59,7 +59,7 @@ export async function DELETE(
   }
   const { id } = await context.params;
   const db = getDb();
-  const folder = db
+  const folder = await db
     .prepare(`SELECT id FROM folders WHERE id = ? AND family_id = ?`)
     .get(id, user.family_id);
   if (!folder) {
@@ -67,8 +67,8 @@ export async function DELETE(
   }
 
   // Move any media inside this folder back to Unfiled (never delete photos/videos!)
-  db.prepare(`UPDATE media SET folder_id = NULL WHERE folder_id = ?`).run(id);
-  db.prepare(`DELETE FROM folders WHERE id = ? AND family_id = ?`).run(
+  await db.prepare(`UPDATE media SET folder_id = NULL WHERE folder_id = ?`).run(id);
+  await db.prepare(`DELETE FROM folders WHERE id = ? AND family_id = ?`).run(
     id,
     user.family_id
   );

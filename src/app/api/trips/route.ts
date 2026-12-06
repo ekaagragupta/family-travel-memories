@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   const year = searchParams.get("year") || "";
   const onlyFav = searchParams.get("favourites") === "true";
 
-  let trips = listTrips(user.family_id, { onlyDeleted });
+  let trips = await listTrips(user.family_id, { onlyDeleted });
 
   if (search) {
     trips = trips.filter(
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
     ? (body.theme_color as TripThemeColor)
     : "blush";
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO trips (
       id, family_id, created_by, title, destination, country, city,
       latitude, longitude, start_date, end_date, description,
@@ -118,12 +118,12 @@ export async function POST(request: Request) {
   const starterFolders = (body.starter_folders || [])
     .map((f) => f.trim())
     .filter(Boolean);
-  starterFolders.forEach((folderName, idx) => {
-    db.prepare(
+  for (const [idx, folderName] of starterFolders.entries()) {
+    await db.prepare(
       `INSERT INTO folders (id, trip_id, family_id, created_by, name, description, sort_order, created_at)
        VALUES (?, ?, ?, ?, ?, '', ?, ?)`
     ).run(crypto.randomUUID(), id, user.family_id, user.id, folderName, idx, now);
-  });
+  }
 
   return NextResponse.json({ id }, { status: 201 });
 }

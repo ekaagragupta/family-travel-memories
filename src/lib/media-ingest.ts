@@ -102,7 +102,7 @@ export async function finalizeIngestedOriginalFile(params: {
   const db = getDb();
   const now = new Date().toISOString();
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO media (
       id, family_id, trip_id, folder_id, uploaded_by, media_type,
       original_filename, mime_type, file_size, sha256,
@@ -139,7 +139,7 @@ export async function finalizeIngestedOriginalFile(params: {
     now
   );
 
-  const inserted = db
+  const inserted = await db
     .prepare(
       `SELECT m.*,
         t.title AS trip_title,
@@ -155,5 +155,5 @@ export async function finalizeIngestedOriginalFile(params: {
     )
     .get(mediaId);
 
-  return enrichMediaRows([inserted as never], params.uploadedBy)[0];
+  return (await enrichMediaRows([inserted as never], params.uploadedBy))[0];
 }

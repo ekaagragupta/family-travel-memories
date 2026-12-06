@@ -22,8 +22,10 @@ export default async function TripDetailPage({
   if (!user) return <AuthGate />;
 
   const { id } = await params;
-  const family = getFamilyById(user.family_id);
-  const trip = getTripById(id, user.family_id);
+  const [family, trip] = await Promise.all([
+    getFamilyById(user.family_id),
+    getTripById(id, user.family_id),
+  ]);
 
   if (!trip || trip.deleted_at) {
     return (
@@ -46,8 +48,10 @@ export default async function TripDetailPage({
     );
   }
 
-  const folders = listFoldersForTrip(id, user.family_id);
-  const media = listMedia(user.family_id, user.id, { tripId: id, limit: 1000 });
+  const [folders, media] = await Promise.all([
+    listFoldersForTrip(id, user.family_id),
+    listMedia(user.family_id, user.id, { tripId: id, limit: 1000 }),
+  ]);
 
   return (
     <TripAlbumClient

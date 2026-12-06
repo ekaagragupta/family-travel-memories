@@ -13,9 +13,11 @@ export default async function FamilyPage() {
   const user = await getSessionUser();
   if (!user) return <AuthGate />;
 
-  const family = getFamilyById(user.family_id);
-  const members = listFamilyMembers(user.family_id);
-  const invitations = listInvitations(user.family_id);
+  const [family, members, invitations] = await Promise.all([
+    getFamilyById(user.family_id),
+    listFamilyMembers(user.family_id),
+    listInvitations(user.family_id),
+  ]);
 
   return (
     <FamilyClient

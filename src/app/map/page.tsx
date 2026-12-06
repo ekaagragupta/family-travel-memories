@@ -9,8 +9,10 @@ export default async function MapPage() {
   const user = await getSessionUser();
   if (!user) return <AuthGate />;
 
-  const family = getFamilyById(user.family_id);
-  const trips = listTrips(user.family_id);
+  const [family, trips] = await Promise.all([
+    getFamilyById(user.family_id),
+    listTrips(user.family_id),
+  ]);
 
   return <MapPageClient user={user} family={family} initialTrips={trips} />;
 }

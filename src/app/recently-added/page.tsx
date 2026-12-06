@@ -9,8 +9,10 @@ export default async function RecentlyAddedPage() {
   const user = await getSessionUser();
   if (!user) return <AuthGate />;
 
-  const family = getFamilyById(user.family_id);
-  const media = listMedia(user.family_id, user.id, { limit: 200 });
+  const [family, media] = await Promise.all([
+    getFamilyById(user.family_id),
+    listMedia(user.family_id, user.id, { limit: 200 }),
+  ]);
 
   return (
     <RecentlyAddedClient

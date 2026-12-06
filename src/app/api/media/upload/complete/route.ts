@@ -22,11 +22,11 @@ export async function POST(request: Request) {
   const uploadId = (body.uploadId || "").trim();
 
   const db = getDb();
-  const session = db
+  const session = (await db
     .prepare(
       `SELECT * FROM upload_sessions WHERE id = ? AND family_id = ? AND user_id = ? AND status = 'active'`
     )
-    .get(uploadId, user.family_id, user.id) as
+    .get(uploadId, user.family_id, user.id)) as
     | {
         id: string;
         family_id: string;
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
       sourceFilePath: assembledPath,
     });
 
-    db.prepare(`UPDATE upload_sessions SET status = 'completed' WHERE id = ?`).run(
+    await db.prepare(`UPDATE upload_sessions SET status = 'completed' WHERE id = ?`).run(
       uploadId
     );
     fs.rmSync(session.temp_dir, { recursive: true, force: true });

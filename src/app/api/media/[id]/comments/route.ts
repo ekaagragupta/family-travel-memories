@@ -22,7 +22,7 @@ export async function POST(
   }
 
   const db = getDb();
-  const media = db
+  const media = await db
     .prepare(`SELECT id FROM media WHERE id = ? AND family_id = ?`)
     .get(mediaId, user.family_id);
   if (!media) {
@@ -31,7 +31,7 @@ export async function POST(
 
   const commentId = crypto.randomUUID();
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO comments (id, media_id, family_id, user_id, content, created_at)
      VALUES (?, ?, ?, ?, ?, ?)`
   ).run(commentId, mediaId, user.family_id, user.id, content, now);

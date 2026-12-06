@@ -8,8 +8,10 @@ export const dynamic = "force-dynamic";
 export default async function TripsPage() {
   const user = await getSessionUser();
   if (!user) return <AuthGate />;
-  const family = getFamilyById(user.family_id);
-  const trips = listTrips(user.family_id);
+  const [family, trips] = await Promise.all([
+    getFamilyById(user.family_id),
+    listTrips(user.family_id),
+  ]);
 
   return <AllTripsClient user={user} family={family} initialTrips={trips} />;
 }

@@ -9,12 +9,14 @@ export default async function RecycleBinPage() {
   const user = await getSessionUser();
   if (!user) return <AuthGate />;
 
-  const family = getFamilyById(user.family_id);
-  const deletedTrips = listTrips(user.family_id, { onlyDeleted: true });
-  const deletedMedia = listMedia(user.family_id, user.id, {
-    onlyDeleted: true,
-    limit: 500,
-  });
+  const [family, deletedTrips, deletedMedia] = await Promise.all([
+    getFamilyById(user.family_id),
+    listTrips(user.family_id, { onlyDeleted: true }),
+    listMedia(user.family_id, user.id, {
+      onlyDeleted: true,
+      limit: 500,
+    }),
+  ]);
 
   return (
     <RecycleBinClient
